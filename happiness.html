@@ -1,0 +1,517 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>简易心情日记本</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        :root {
+            --primary-color: #667eea;
+            --secondary-color: #764ba2;
+            --light-bg: #f8f9fa;
+            --dark-text: #2c3e50;
+            --light-text: #6c757d;
+            --border-radius: 10px;
+            --shadow: 0 4px 15px rgba(0, 0, 0, 0.1);
+        }
+        
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+        
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+            background-color: var(--light-bg);
+            color: var(--dark-text);
+            line-height: 1.6;
+            min-height: 100vh;
+            padding: 20px;
+        }
+        
+        .container {
+            max-width: 800px;
+            margin: 0 auto;
+            background: white;
+            border-radius: var(--border-radius);
+            padding: 30px;
+            box-shadow: var(--shadow);
+        }
+        
+        h1 {
+            color: var(--primary-color);
+            margin-bottom: 30px;
+            text-align: center;
+            font-size: 28px;
+        }
+        
+        .card {
+            background: white;
+            border-radius: var(--border-radius);
+            padding: 25px;
+            box-shadow: var(--shadow);
+            margin-bottom: 30px;
+        }
+        
+        .card h2 {
+            margin-bottom: 20px;
+            color: var(--primary-color);
+            font-size: 22px;
+        }
+        
+        .entry-form textarea {
+            width: 100%;
+            height: 150px;
+            padding: 15px;
+            border: 2px solid #e0e0e0;
+            border-radius: 8px;
+            font-size: 16px;
+            resize: vertical;
+            font-family: inherit;
+            transition: border-color 0.3s;
+        }
+        
+        .entry-form textarea:focus {
+            outline: none;
+            border-color: var(--primary-color);
+        }
+        
+        .entry-form button {
+            background-color: var(--primary-color);
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 8px;
+            font-size: 16px;
+            font-weight: 500;
+            cursor: pointer;
+            margin-top: 15px;
+            transition: background-color 0.3s;
+        }
+        
+        .entry-form button:hover {
+            background-color: var(--secondary-color);
+        }
+        
+        .emotion-display {
+            margin-top: 20px;
+            padding: 15px;
+            border-radius: 8px;
+            background-color: #f8f9fa;
+        }
+        
+        .emotion-badge {
+            display: inline-block;
+            padding: 5px 15px;
+            border-radius: 20px;
+            font-weight: 500;
+            margin-bottom: 10px;
+        }
+        
+        .ai-response {
+            background-color: #f0f4f8;
+            padding: 15px;
+            border-radius: 8px;
+            border-left: 4px solid var(--primary-color);
+            margin-top: 15px;
+        }
+        
+        .ai-response h4 {
+            color: var(--primary-color);
+            margin-bottom: 10px;
+            font-size: 16px;
+        }
+        
+        .entries-container {
+            max-height: 400px;
+            overflow-y: auto;
+        }
+        
+        .entry-item {
+            padding: 20px;
+            border-bottom: 1px solid #e0e0e0;
+            transition: background-color 0.3s;
+        }
+        
+        .entry-item:hover {
+            background-color: #f8f9fa;
+        }
+        
+        .entry-item:last-child {
+            border-bottom: none;
+        }
+        
+        .entry-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 10px;
+        }
+        
+        .entry-date {
+            color: var(--light-text);
+            font-size: 14px;
+        }
+        
+        .entry-content {
+            margin-bottom: 10px;
+            white-space: pre-wrap;
+            word-break: break-word;
+        }
+        
+        .chart-container {
+            margin-top: 20px;
+            height: 300px;
+        }
+        
+        .no-data-message {
+            text-align: center;
+            color: var(--light-text);
+            font-style: italic;
+            padding: 40px 20px;
+        }
+        
+        /* 情绪颜色 */
+        .emotion-happy { background-color: #FFD700; color: #333; }
+        .emotion-positive { background-color: #90EE90; color: #333; }
+        .emotion-neutral { background-color: #87CEEB; color: #333; }
+        .emotion-negative { background-color: #FFA07A; color: #333; }
+        .emotion-sad { background-color: #F08080; color: #333; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>📝 简易心情日记本</h1>
+        
+        <!-- 写日记区域 -->
+        <div class="card">
+            <h2>✍️ 记录今日心情</h2>
+            <div class="entry-form">
+                <textarea id="entry-content" placeholder="今天的心情如何？记录下来吧..."></textarea>
+                <button id="submit-btn" onclick="submitEntry()">保存日记</button>
+            </div>
+            
+            <div id="emotion-result" class="emotion-display" style="display: none;">
+                <div id="emotion-badge" class="emotion-badge"></div>
+                <div class="ai-response">
+                    <h4>🤖 AI 对你说：</h4>
+                    <p id="ai-response-text"></p>
+                </div>
+            </div>
+        </div>
+        
+        <!-- 心情趋势图 -->
+        <div class="card">
+            <h2>📊 心情变化趋势</h2>
+            <div id="chart-container" class="chart-container">
+                <div class="no-data-message">还没有足够的日记数据来生成趋势图</div>
+            </div>
+        </div>
+        
+        <!-- 历史记录 -->
+        <div class="card">
+            <h2>📋 历史记录</h2>
+            <div id="entries-container" class="entries-container">
+                <div class="no-data-message">还没有日记记录，开始记录你的第一条心情吧！</div>
+            </div>
+        </div>
+    </div>
+    
+    <script>
+        // 本地存储键名
+        const STORAGE_KEY = 'mood_diary_entries';
+        let moodChart = null;
+        
+        // 页面加载完成后执行
+        document.addEventListener('DOMContentLoaded', function() {
+            loadEntries();
+            updateChart();
+        });
+        
+        // 模拟情绪分析函数
+        function analyzeEmotion(text) {
+            // 基于关键词的简单情绪分析
+            const happyWords = ['开心', '快乐', '高兴', '兴奋', '愉快', '幸福', '满足', '棒', '好极了', '完美', '赞', '优秀'];
+            const positiveWords = ['不错', '还行', '良好', '顺利', '成功', '进步', '希望', '期待', '努力', '加油'];
+            const negativeWords = ['生气', '烦躁', '讨厌', '无聊', '累', '压力', '困难', '麻烦', '问题', '挫折'];
+            const sadWords = ['伤心', '难过', '悲伤', '失望', '沮丧', '痛苦', '孤独', '流泪', '想哭'];
+            
+            let score = 0;
+            
+            // 计算情绪分数
+            happyWords.forEach(word => {
+                if (text.includes(word)) score += 0.3;
+            });
+            
+            positiveWords.forEach(word => {
+                if (text.includes(word)) score += 0.15;
+            });
+            
+            negativeWords.forEach(word => {
+                if (text.includes(word)) score -= 0.15;
+            });
+            
+            sadWords.forEach(word => {
+                if (text.includes(word)) score -= 0.3;
+            });
+            
+            // 限制分数范围在-1到1之间
+            score = Math.max(-1, Math.min(1, score));
+            
+            // 根据分数判断情绪类型
+            let emotion, color;
+            if (score > 0.5) {
+                emotion = '快乐';
+                color = '#FFD700';
+            } else if (score > 0) {
+                emotion = '积极';
+                color = '#90EE90';
+            } else if (score > -0.5) {
+                emotion = '中性';
+                color = '#87CEEB';
+            } else if (score > -0.8) {
+                emotion = '消极';
+                color = '#FFA07A';
+            } else {
+                emotion = '悲伤';
+                color = '#F08080';
+            }
+            
+            return { emotion, score, color };
+        }
+        
+        // 模拟AI回应生成函数
+        function generateAIResponse(text, emotion) {
+            const responses = {
+                '快乐': [
+                    '太棒了！看到你这么开心真让人高兴！',
+                    '快乐是最好的礼物，继续保持这种积极的状态！',
+                    '你的快乐感染了我，希望这种感觉能持续下去！'
+                ],
+                '积极': [
+                    '你看起来状态不错，继续保持！',
+                    '积极的心态是成功的关键，加油！',
+                    '每一天都有新的可能，保持这种势头！'
+                ],
+                '中性': [
+                    '平淡也是生活的一部分，享受当下吧。',
+                    '有时候平静也是一种美好。',
+                    '或许今天是积累能量的一天，为明天做准备。'
+                ],
+                '消极': [
+                    '困难只是暂时的，相信明天会更好。',
+                    '每个人都有低谷期，这是成长的机会。',
+                    '试着做些让自己开心的事情，会好起来的。'
+                ],
+                '悲伤': [
+                    '我理解你的感受，难过的时候记得照顾好自己。',
+                    '允许自己悲伤，但不要忘记还有人关心你。',
+                    '时间会慢慢治愈一切，给自己一些空间。'
+                ]
+            };
+            
+            // 随机选择一条回应
+            const emotionResponses = responses[emotion] || responses['中性'];
+            const randomIndex = Math.floor(Math.random() * emotionResponses.length);
+            return emotionResponses[randomIndex];
+        }
+        
+        // 保存日记条目到本地存储
+        function saveEntry(entry) {
+            let entries = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
+            const timestamp = new Date().toISOString();
+            entries[timestamp] = entry;
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(entries));
+            return timestamp;
+        }
+        
+        // 提交日记
+        function submitEntry() {
+            const content = document.getElementById('entry-content').value.trim();
+            
+            if (!content) {
+                alert('请输入日记内容！');
+                return;
+            }
+            
+            // 分析情绪
+            const emotion = analyzeEmotion(content);
+            
+            // 生成AI回应
+            const aiResponse = generateAIResponse(content, emotion.emotion);
+            
+            // 创建新条目
+            const newEntry = {
+                content: content,
+                emotion: emotion,
+                aiResponse: aiResponse,
+                timestamp: new Date().toISOString()
+            };
+            
+            // 保存条目
+            saveEntry(newEntry);
+            
+            // 显示情绪分析结果
+            const emotionResult = document.getElementById('emotion-result');
+            const emotionBadge = document.getElementById('emotion-badge');
+            const aiResponseText = document.getElementById('ai-response-text');
+            
+            emotionBadge.textContent = `情绪分析：${emotion.emotion}`;
+            emotionBadge.style.backgroundColor = emotion.color;
+            aiResponseText.textContent = aiResponse;
+            
+            emotionResult.style.display = 'block';
+            
+            // 清空输入框
+            document.getElementById('entry-content').value = '';
+            
+            // 重新加载记录和图表
+            loadEntries();
+            updateChart();
+        }
+        
+        // 加载历史记录
+        function loadEntries() {
+            const entries = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
+            const container = document.getElementById('entries-container');
+            
+            if (Object.keys(entries).length === 0) {
+                container.innerHTML = '<div class="no-data-message">还没有日记记录，开始记录你的第一条心情吧！</div>';
+                return;
+            }
+            
+            // 按时间倒序排序
+            const sortedEntries = Object.entries(entries).sort((a, b) => 
+                new Date(b[0]) - new Date(a[0])
+            );
+            
+            container.innerHTML = '';
+            
+            sortedEntries.forEach(([timestamp, entry]) => {
+                const entryElement = document.createElement('div');
+                entryElement.className = 'entry-item';
+                
+                // 格式化日期
+                const date = new Date(timestamp);
+                const formattedDate = date.toLocaleString('zh-CN', {
+                    year: 'numeric',
+                    month: '2-digit',
+                    day: '2-digit',
+                    hour: '2-digit',
+                    minute: '2-digit'
+                });
+                
+                // 根据情绪获取对应的CSS类
+                let emotionClass = 'emotion-neutral';
+                switch(entry.emotion.emotion) {
+                    case '快乐': emotionClass = 'emotion-happy'; break;
+                    case '积极': emotionClass = 'emotion-positive'; break;
+                    case '消极': emotionClass = 'emotion-negative'; break;
+                    case '悲伤': emotionClass = 'emotion-sad'; break;
+                }
+                
+                entryElement.innerHTML = `
+                    <div class="entry-header">
+                        <span class="entry-date">${formattedDate}</span>
+                        <span class="emotion-badge ${emotionClass}">
+                            ${entry.emotion.emotion}
+                        </span>
+                    </div>
+                    <div class="entry-content">${entry.content}</div>
+                    <div class="ai-response">
+                        <h4>🤖 AI 回应：</h4>
+                        <p>${entry.aiResponse}</p>
+                    </div>
+                `;
+                
+                container.appendChild(entryElement);
+            });
+        }
+        
+        // 更新心情趋势图
+        function updateChart() {
+            const entries = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
+            const container = document.getElementById('chart-container');
+            
+            // 如果数据不足，显示提示信息
+            if (Object.keys(entries).length < 2) {
+                container.innerHTML = '<div class="no-data-message">需要至少两条日记记录才能生成趋势图</div>';
+                return;
+            }
+            
+            // 准备图表容器
+            container.innerHTML = '<canvas id="moodChart"></canvas>';
+            
+            // 提取数据
+            const sortedEntries = Object.entries(entries).sort((a, b) => 
+                new Date(a[0]) - new Date(b[0])
+            );
+            
+            const labels = [];
+            const scores = [];
+            
+            sortedEntries.forEach(([timestamp, entry]) => {
+                const date = new Date(timestamp);
+                const formattedDate = date.toLocaleDateString('zh-CN', {
+                    month: '2-digit',
+                    day: '2-digit'
+                });
+                labels.push(formattedDate);
+                scores.push(entry.emotion.score);
+            });
+            
+            // 创建图表
+            const ctx = document.getElementById('moodChart').getContext('2d');
+            
+            // 如果已有图表实例，先销毁
+            if (moodChart) {
+                moodChart.destroy();
+            }
+            
+            // 创建新图表
+            moodChart = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        label: '心情分数',
+                        data: scores,
+                        backgroundColor: 'rgba(102, 126, 234, 0.2)',
+                        borderColor: 'rgba(102, 126, 234, 1)',
+                        borderWidth: 2,
+                        pointBackgroundColor: 'rgba(102, 126, 234, 1)',
+                        pointRadius: 5,
+                        tension: 0.3,
+                        fill: true
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        title: {
+                            display: true,
+                            text: '心情变化趋势'
+                        },
+                        legend: {
+                            display: false
+                        }
+                    },
+                    scales: {
+                        y: {
+                            min: -1.1,
+                            max: 1.1,
+                            title: {
+                                display: true,
+                                text: '心情分数 (-1 到 1)'
+                            }
+                        }
+                    }
+                }
+            });
+        }
+    </script>
+</body>
+</html>
